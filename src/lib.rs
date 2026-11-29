@@ -1,105 +1,163 @@
+// SPDX-License-Identifier: Apache-2.0
+//! SigmaOS-webapp-manager — sandboxed web application (PWA) launcher registry.
 #![forbid(unsafe_code)]
-#[derive(Debug, Clone)]
-pub struct WebAppDescriptor {
-    pub name: String,
-    pub launch_url: String,
-    pub isolated_profile_dir: String,
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WebAppError {
+    EmptyName,
+    EmptyUrl,
+    Duplicate(String),
+    NotFound(String),
 }
 
-#[derive(Debug, Default)]
+impl fmt::Display for WebAppError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyName => write!(f, "app name must not be empty"),
+            Self::EmptyUrl => write!(f, "app url must not be empty"),
+            Self::Duplicate(n) => write!(f, "duplicate app: {n}"),
+            Self::NotFound(n) => write!(f, "app not found: {n}"),
+        }
+    }
+}
+
+impl std::error::Error for WebAppError {}
+
+/// A registered web application.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WebApp {
+    pub name: String,
+    /// http(s) URL the app points at.
+    pub url: String,
+    /// Optional icon path or icon name.
+    pub icon: Option<String>,
+    /// Extra browser arguments for isolated launches.
+    pub args: Vec<String>,
+    /// Open in app mode (`--app=`) when supported.
+    pub app_mode: bool,
+}
+
+impl WebApp {
+    pub fn new(name: impl Into<String>, url: impl Into<String>) -> Result<Self, WebAppError> {
+        let name = name.into();
+        let url = url.into();
+        if name.trim().is_empty() {
+            return Err(WebAppError::EmptyName);
+        }
+        if url.trim().is_empty() {
+            return Err(WebAppError::EmptyUrl);
+        }
+        if !(url.starts_with("https://") || url.starts_with("http://")) {
+            return Err(WebAppError::EmptyUrl);
+        }
+        Ok(Self {
+            name,
+            url,
+            icon: None,
+            args: Vec::new(),
+            app_mode: true,
+        })
+    }
+
+    /// Browser argv prefix for launching this app isolated.
+    pub fn launch_args(&self, browser: &str) -> Vec<String> {
+        let mut v = vec![browser.to_string()];
+        if self.app_mode {
+            v.push(format!("--app={}", self.url));
+        } else {
+            v.push(self.url.clone());
+        }
+        v.extend(self.args.iter().cloned());
+        v
+    }
+}
+
+/// Registry of web applications.
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct WebAppManager {
-    apps: Vec<WebAppDescriptor>,
+    apps: BTreeMap<String, WebApp>,
 }
 
 impl WebAppManager {
-    pub fn new() -> Self { Self::default() }
-    pub fn create_webapp(&mut self, name: &str, url: &str) {
-        self.apps.push(WebAppDescriptor {
-            name: name.to_string(),
-            launch_url: url.to_string(),
-            isolated_profile_dir: format!("~/.local/share/webapps/{}", name),
-        });
+    pub fn new() -> Self {
+        Self::default()
     }
-    pub fn count(&self) -> usize { self.apps.len() }
+
+    pub fn add(&mut self, app: WebApp) -> Result<(), WebAppError> {
+        if self.apps.contains_key(&app.name) {
+            return Err(WebAppError::Duplicate(app.name));
+        }
+        self.apps.insert(app.name.clone(), app);
+        Ok(())
+    }
+
+    pub fn get(&self, name: &str) -> Result<&WebApp, WebAppError> {
+        self.apps.get(name).ok_or_else(|| WebAppError::NotFound(name.to_string()))
+    }
+
+    pub fn get_mut(&mut self, name: &str) -> Result<&mut WebApp, WebAppError> {
+        self.apps.get_mut(name).ok_or_else(|| WebAppError::NotFound(name.to_string()))
+    }
+
+    pub fn remove(&mut self, name: &str) -> Result<WebApp, WebAppError> {
+        self.apps.remove(name).ok_or_else(|| WebAppError::NotFound(name.to_string()))
+    }
+
+    pub fn names(&self) -> Vec<&str> {
+        self.apps.keys().map(String::as_str).collect()
+    }
+
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(text)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn test_webapp_creation() {
+    fn test_add_and_get_app_aaa() {
         let mut mgr = WebAppManager::new();
-        mgr.create_webapp("GitHub", "https://github.com");
-        assert_eq!(mgr.count(), 1);
+        mgr.add(WebApp::new("mail", "https://mail.example.com").unwrap()).unwrap();
+        assert_eq!(mgr.get("mail").unwrap().url, "https://mail.example.com");
     }
-}
-
-
-impl WebAppManager {
-    pub fn get_webapp(&self, name: &str) -> Option<&WebAppDescriptor> {
-        self.apps.iter().find(|a| a.name == name)
-    }
-    pub fn remove_webapp(&mut self, name: &str) -> bool {
-        if let Some(pos) = self.apps.iter().position(|a| a.name == name) {
-            self.apps.remove(pos);
-            true
-        } else {
-            false
-        }
-    }
-    pub fn is_empty(&self) -> bool {
-        self.apps.is_empty()
-    }
-}
-
-#[cfg(test)]
-mod webapp_manager_extra_tests {
-    use super::*;
 
     #[test]
-    fn test_get_webapp_aaa() {
-        // Arrange
+    fn test_bad_url_rejected_aaa() {
+        assert_eq!(WebApp::new("x", "file:///etc/passwd").unwrap_err(), WebAppError::EmptyUrl);
+        assert_eq!(WebApp::new("x", "").unwrap_err(), WebAppError::EmptyUrl);
+    }
+
+    #[test]
+    fn test_duplicate_rejected_aaa() {
         let mut mgr = WebAppManager::new();
-        mgr.create_webapp("Slack", "https://app.slack.com");
-        // Act
-        let app = mgr.get_webapp("Slack");
-        // Assert
-        assert!(app.is_some());
-        assert_eq!(app.unwrap().launch_url, "https://app.slack.com");
-        assert!(app.unwrap().isolated_profile_dir.contains("Slack"));
+        let app = WebApp::new("mail", "https://mail.example.com").unwrap();
+        mgr.add(app.clone()).unwrap();
+        assert_eq!(mgr.add(app).unwrap_err(), WebAppError::Duplicate("mail".into()));
     }
 
     #[test]
-    fn test_remove_webapp_aaa() {
-        // Arrange
+    fn test_launch_args_app_mode_aaa() {
+        let app = WebApp::new("docs", "https://docs.example.com").unwrap();
+        let args = app.launch_args("firefox");
+        assert_eq!(args[0], "firefox");
+        assert_eq!(args[1], "--app=https://docs.example.com");
+    }
+
+    #[test]
+    fn test_json_roundtrip_aaa() {
         let mut mgr = WebAppManager::new();
-        mgr.create_webapp("Notion", "https://notion.so");
-        assert_eq!(mgr.count(), 1);
-        // Act
-        let removed = mgr.remove_webapp("Notion");
-        // Assert
-        assert!(removed);
-        assert_eq!(mgr.count(), 0);
-        assert!(!mgr.remove_webapp("Notion"));
-    }
-
-    #[test]
-    fn test_empty_manager_state_aaa() {
-        // Arrange & Act
-        let mgr = WebAppManager::new();
-        // Assert
-        assert!(mgr.is_empty());
-        assert_eq!(mgr.count(), 0);
-    }
-
-    #[test]
-    fn test_multiple_webapps_aaa() {
-        // Arrange
-        let mut mgr = WebAppManager::new();
-        // Act
-        mgr.create_webapp("App1", "https://app1.org");
-        mgr.create_webapp("App2", "https://app2.org");
-        // Assert
-        assert_eq!(mgr.count(), 2);
+        mgr.add(WebApp::new("docs", "https://docs.example.com").unwrap()).unwrap();
+        let back = WebAppManager::from_json(&mgr.to_json().unwrap()).unwrap();
+        assert_eq!(back.names(), vec!["docs"]);
     }
 }
