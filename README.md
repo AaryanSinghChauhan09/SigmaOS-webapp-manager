@@ -14,3 +14,12 @@ cargo test
 ```
 
 Part of the SigmaOS multi-repository component ecosystem.
+
+## Commands
+
+`sigmaos-webapp` — Web app (PWA) launcher registry.
+
+- `add/remove/list/get/launch`
+- `path` — print state file location
+
+State persists as JSON under `$XDG_STATE_HOME/sigmaos/`.
