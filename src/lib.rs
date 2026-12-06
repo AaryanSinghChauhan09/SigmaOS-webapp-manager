@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-webapp-manager — sandboxed web application (PWA) launcher registry.
 #![forbid(unsafe_code)]
 
