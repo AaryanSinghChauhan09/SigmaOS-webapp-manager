@@ -13,7 +13,9 @@ fn state_path() -> PathBuf {
     let base = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            let mut p = env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/tmp"));
+            let mut p = env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/tmp"));
             p.push(".local/state");
             p
         });
@@ -42,8 +44,19 @@ fn save(m: &WebAppManager) -> Result<(), String> {
 }
 
 fn find_browser() -> Option<String> {
-    for b in ["firefox", "chromium", "google-chrome", "brave-browser", "zen-browser"] {
-        if Command::new("which").arg(b).output().map(|o| o.status.success()).unwrap_or(false) {
+    for b in [
+        "firefox",
+        "chromium",
+        "google-chrome",
+        "brave-browser",
+        "zen-browser",
+    ] {
+        if Command::new("which")
+            .arg(b)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+        {
             return Some(b.to_string());
         }
     }
@@ -137,8 +150,9 @@ fn main() {
                         return Err(format!("unknown flag: {}", args[i]));
                     }
                 }
-                let browser = browser.or_else(find_browser)
-                    .ok_or_else(|| "no supported browser found (firefox/chromium/brave/zen)".to_string())?;
+                let browser = browser.or_else(find_browser).ok_or_else(|| {
+                    "no supported browser found (firefox/chromium/brave/zen)".to_string()
+                })?;
                 let m = load();
                 let app = m.get(&args[1]).map_err(|e| e.to_string())?.clone();
                 let argv = app.launch_args(&browser);

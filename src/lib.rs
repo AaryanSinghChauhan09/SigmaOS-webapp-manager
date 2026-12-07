@@ -96,15 +96,21 @@ impl WebAppManager {
     }
 
     pub fn get(&self, name: &str) -> Result<&WebApp, WebAppError> {
-        self.apps.get(name).ok_or_else(|| WebAppError::NotFound(name.to_string()))
+        self.apps
+            .get(name)
+            .ok_or_else(|| WebAppError::NotFound(name.to_string()))
     }
 
     pub fn get_mut(&mut self, name: &str) -> Result<&mut WebApp, WebAppError> {
-        self.apps.get_mut(name).ok_or_else(|| WebAppError::NotFound(name.to_string()))
+        self.apps
+            .get_mut(name)
+            .ok_or_else(|| WebAppError::NotFound(name.to_string()))
     }
 
     pub fn remove(&mut self, name: &str) -> Result<WebApp, WebAppError> {
-        self.apps.remove(name).ok_or_else(|| WebAppError::NotFound(name.to_string()))
+        self.apps
+            .remove(name)
+            .ok_or_else(|| WebAppError::NotFound(name.to_string()))
     }
 
     pub fn names(&self) -> Vec<&str> {
@@ -127,13 +133,17 @@ mod tests {
     #[test]
     fn test_add_and_get_app_aaa() {
         let mut mgr = WebAppManager::new();
-        mgr.add(WebApp::new("mail", "https://mail.example.com").unwrap()).unwrap();
+        mgr.add(WebApp::new("mail", "https://mail.example.com").unwrap())
+            .unwrap();
         assert_eq!(mgr.get("mail").unwrap().url, "https://mail.example.com");
     }
 
     #[test]
     fn test_bad_url_rejected_aaa() {
-        assert_eq!(WebApp::new("x", "file:///etc/passwd").unwrap_err(), WebAppError::EmptyUrl);
+        assert_eq!(
+            WebApp::new("x", "file:///etc/passwd").unwrap_err(),
+            WebAppError::EmptyUrl
+        );
         assert_eq!(WebApp::new("x", "").unwrap_err(), WebAppError::EmptyUrl);
     }
 
@@ -142,7 +152,10 @@ mod tests {
         let mut mgr = WebAppManager::new();
         let app = WebApp::new("mail", "https://mail.example.com").unwrap();
         mgr.add(app.clone()).unwrap();
-        assert_eq!(mgr.add(app).unwrap_err(), WebAppError::Duplicate("mail".into()));
+        assert_eq!(
+            mgr.add(app).unwrap_err(),
+            WebAppError::Duplicate("mail".into())
+        );
     }
 
     #[test]
@@ -156,7 +169,8 @@ mod tests {
     #[test]
     fn test_json_roundtrip_aaa() {
         let mut mgr = WebAppManager::new();
-        mgr.add(WebApp::new("docs", "https://docs.example.com").unwrap()).unwrap();
+        mgr.add(WebApp::new("docs", "https://docs.example.com").unwrap())
+            .unwrap();
         let back = WebAppManager::from_json(&mgr.to_json().unwrap()).unwrap();
         assert_eq!(back.names(), vec!["docs"]);
     }
