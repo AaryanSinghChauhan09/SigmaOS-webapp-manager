@@ -1,7 +1,7 @@
 [component]
 name = "SigmaOS-webapp-manager"
 tier = 3
-stability = "scaffold"
+stability = "beta"
 language = "rust"
 description = "Turn websites into desktop webapps"
 upstream = ["https://github.com/linuxmint/webapp-manager"]
