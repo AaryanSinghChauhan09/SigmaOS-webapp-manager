@@ -1,4 +1,4 @@
-# AGENTS.md — SigmaOS-SigmaOS-webapp-manager
+# AGENTS.md — SigmaOS-webapp-manager
 
 Machine-readable rules for AI agents working in this repository.
 
