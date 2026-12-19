@@ -1,6 +1,6 @@
 ---
 name: sigmaos-webapp-manager-maintenance
-description: Maintain SigmaOS-webapp-manager (system): Turn websites into desktop webapps
+description: "Maintain SigmaOS-webapp-manager (system): Turn websites into desktop webapps"
 ---
 
 # SigmaOS-webapp-manager Maintenance & Parity Skill
