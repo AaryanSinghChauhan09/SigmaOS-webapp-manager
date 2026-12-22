@@ -4,7 +4,7 @@ Turn websites into desktop webapps
 
 ## Component contract
 
-- **Provides:** webapp-manager, pwa-launcher, site-isolation-profile
+- **Provides:** `webapp-manager`, `pwa-launcher`, `site-isolation-profile`
 - **Depends on:** SigmaOS-system
 - **Maturity:** Implemented
 - **Language:** rust
