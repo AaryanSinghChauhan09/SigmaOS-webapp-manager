@@ -3,7 +3,7 @@ name = "sigmaos_webapp_manager"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Standalone Progressive Web App (PWA) launcher and sandboxed site isolation wrapper"
+description = "Turn websites into desktop webapps"
 
 [lib]
 name = "sigmaos_webapp_manager"
