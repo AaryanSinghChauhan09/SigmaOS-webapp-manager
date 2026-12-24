@@ -10,7 +10,7 @@ Apply this skill when aligning `SigmaOS-webapp-manager` (`Desktop Environment, W
 ## 1. Domain Parity Benchmarks (Internal Reference Only)
 
 - **Debian Benchmark:** Debian Desktop Tasks (`tasksel`), XDG Base Directory compliance, and PipeWire + WirePlumber audio
-- **Linux Mint Benchmark:** Linux Mint Cinnamon/XApp (`mintwelcome`), Pop!_OS `COSMIC`/`pop-shell`/`hidpi-daemon`, and Bodhi `Moksha`/low-RAM ergonomics
+- **Linux Mint Benchmark:** Mint Cinnamon/XApp, Pop!_OS `COSMIC`/`pop-shell`/`hidpi-daemon`, elementary Pantheon HIG, and Bodhi `Moksha`/low-RAM ergonomics
 - **Contract:** `provides`: `webapp-manager`, `pwa-launcher`, `site-isolation-profile` · `depends_on`: `SigmaOS-system`
 
 ## 2. Packaging, FHS & Identity Rules
