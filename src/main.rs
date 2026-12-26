@@ -9,7 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::process::{exit, Command};
 
-fn state_path() -> PathBuf {
+fn state_dir() -> PathBuf {
     let base = env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
@@ -19,7 +19,25 @@ fn state_path() -> PathBuf {
             p.push(".local/state");
             p
         });
-    base.join("sigmaos/webapps.json")
+    base.join("sigmaos")
+}
+
+fn state_path() -> PathBuf {
+    state_dir().join("webapps.json")
+}
+
+fn profile_dir(name: &str) -> PathBuf {
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    state_dir().join("webapp-profiles").join(safe)
 }
 
 fn load() -> WebAppManager {
@@ -45,11 +63,13 @@ fn save(m: &WebAppManager) -> Result<(), String> {
 
 fn find_browser() -> Option<String> {
     for b in [
-        "firefox",
         "chromium",
-        "google-chrome",
         "brave-browser",
+        "firefox",
+        "librewolf",
+        "waterfox",
         "zen-browser",
+        "google-chrome",
     ] {
         if Command::new("which")
             .arg(b)
@@ -63,15 +83,19 @@ fn find_browser() -> Option<String> {
     None
 }
 
+const USAGE: &str = "usage: sigmaos-webapp <command> [args]\n\
+commands:\n\
+  add <name> <https-url> [--icon <path>] [--no-app-mode] [--dry-run]\n\
+  remove <name> [--dry-run]\n\
+  list [--json]\n\
+  get <name> [--json]\n\
+  desktop <name> [--browser <binary>]\n\
+  launch <name> [--browser <binary>] [--dry-run] [--json]\n\
+  path\n\
+  --version, -V | --help, -h";
+
 fn usage() -> ! {
-    eprintln!("usage: sigmaos-webapp <command> [args]");
-    eprintln!("commands:");
-    eprintln!("  add <name> <https-url> [--icon <path>] [--no-app-mode]");
-    eprintln!("  remove <name>");
-    eprintln!("  list");
-    eprintln!("  get <name>");
-    eprintln!("  launch <name> [--browser <binary>]");
-    eprintln!("  path");
+    eprintln!("{USAGE}");
     exit(2);
 }
 
@@ -80,11 +104,26 @@ fn main() {
     if args.is_empty() {
         usage();
     }
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}");
+        return;
+    }
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("sigmaos-webapp {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+
+    let json = args.iter().any(|a| a == "--json");
+    let dry_run = args.iter().any(|a| a == "--dry-run");
+
     let result: Result<(), String> = (|| {
         match args[0].as_str() {
             "add" => {
                 if args.len() < 3 {
-                    return Err("usage: sigmaos-webapp add <name> <https-url> [--icon <path>] [--no-app-mode]".into());
+                    return Err(
+                        "usage: sigmaos-webapp add <name> <https-url> [--icon <path>] [--no-app-mode] [--dry-run]"
+                            .into(),
+                    );
                 }
                 let mut app = WebApp::new(&args[1], &args[2]).map_err(|e| e.to_string())?;
                 let mut i = 3;
@@ -98,47 +137,72 @@ fn main() {
                             app.app_mode = false;
                             i += 1;
                         }
+                        "--dry-run" | "--json" => i += 1,
                         other => return Err(format!("unknown flag: {other}")),
                     }
                 }
                 let mut m = load();
                 m.add(app).map_err(|e| e.to_string())?;
-                save(&m)?;
-                println!("app '{}' added", args[1]);
+                if !dry_run {
+                    save(&m)?;
+                }
+                if json {
+                    println!(
+                        "{{\"action\":\"add\",\"name\":\"{}\",\"dry_run\":{}}}",
+                        args[1], dry_run
+                    );
+                } else if dry_run {
+                    println!("dry-run: app '{}' validated", args[1]);
+                } else {
+                    println!("app '{}' added", args[1]);
+                }
             }
             "remove" => {
-                if args.len() != 2 {
+                if args.len() < 2 {
                     return Err("usage: sigmaos-webapp remove <name>".into());
                 }
                 let mut m = load();
                 m.remove(&args[1]).map_err(|e| e.to_string())?;
-                save(&m)?;
+                if !dry_run {
+                    save(&m)?;
+                }
                 println!("app '{}' removed", args[1]);
             }
             "list" => {
                 let m = load();
-                for n in m.names() {
-                    let a = m.get(n).map_err(|e| e.to_string())?;
-                    println!("{} -> {}", n, a.url);
-                }
-                if m.names().is_empty() {
-                    println!("(no apps)");
+                if json {
+                    println!("{}", m.to_json().map_err(|e| e.to_string())?);
+                } else {
+                    for n in m.names() {
+                        let a = m.get(n).map_err(|e| e.to_string())?;
+                        println!("{} -> {}", n, a.url);
+                    }
+                    if m.names().is_empty() {
+                        println!("(no apps)");
+                    }
                 }
             }
             "get" => {
-                if args.len() != 2 {
+                if args.len() < 2 {
                     return Err("usage: sigmaos-webapp get <name>".into());
                 }
                 let a = load().get(&args[1]).map_err(|e| e.to_string())?.clone();
-                println!("name: {}", a.name);
-                println!("url: {}", a.url);
-                println!("icon: {}", a.icon.as_deref().unwrap_or("(none)"));
-                println!("app_mode: {}", a.app_mode);
-                println!("args: {}", a.args.join(" "));
+                if json {
+                    println!(
+                        "{{\"name\":\"{}\",\"url\":\"{}\",\"app_mode\":{}}}",
+                        a.name, a.url, a.app_mode
+                    );
+                } else {
+                    println!("name: {}", a.name);
+                    println!("url: {}", a.url);
+                    println!("icon: {}", a.icon.as_deref().unwrap_or("(none)"));
+                    println!("app_mode: {}", a.app_mode);
+                    println!("args: {}", a.args.join(" "));
+                }
             }
-            "launch" => {
+            "desktop" => {
                 if args.len() < 2 {
-                    return Err("usage: sigmaos-webapp launch <name> [--browser <binary>]".into());
+                    return Err("usage: sigmaos-webapp desktop <name> [--browser <binary>]".into());
                 }
                 let mut browser: Option<String> = None;
                 let mut i = 2;
@@ -150,31 +214,78 @@ fn main() {
                         return Err(format!("unknown flag: {}", args[i]));
                     }
                 }
-                let browser = browser.or_else(find_browser).ok_or_else(|| {
-                    "no supported browser found (firefox/chromium/brave/zen)".to_string()
-                })?;
+                let browser = browser.unwrap_or_else(|| "chromium".to_string());
                 let m = load();
                 let app = m.get(&args[1]).map_err(|e| e.to_string())?.clone();
-                let argv = app.launch_args(&browser);
+                print!(
+                    "{}",
+                    app.render_desktop_entry(&browser, &profile_dir(&app.name))
+                );
+            }
+            "launch" => {
+                if args.len() < 2 {
+                    return Err("usage: sigmaos-webapp launch <name> [--browser <binary>] [--dry-run] [--json]".into());
+                }
+                let mut browser: Option<String> = None;
+                let mut i = 2;
+                while i < args.len() {
+                    match args[i].as_str() {
+                        "--browser" if i + 1 < args.len() => {
+                            browser = Some(args[i + 1].clone());
+                            i += 2;
+                        }
+                        "--dry-run" | "--json" => i += 1,
+                        other => return Err(format!("unknown flag: {other}")),
+                    }
+                }
+                let m = load();
+                let app = m.get(&args[1]).map_err(|e| e.to_string())?.clone();
+                let pdir = profile_dir(&app.name);
+                let browser = if dry_run {
+                    browser
+                        .or_else(find_browser)
+                        .unwrap_or_else(|| "chromium".to_string())
+                } else {
+                    browser.or_else(find_browser).ok_or_else(|| {
+                        "no supported browser found (chromium/brave/firefox/librewolf/waterfox/zen)"
+                            .to_string()
+                    })?
+                };
+                let argv = app.isolated_launch_args(&browser, &pdir);
+                if dry_run {
+                    if json {
+                        println!(
+                            "{{\"dry_run\":true,\"browser\":\"{}\",\"profile\":\"{}\"}}",
+                            browser,
+                            pdir.display()
+                        );
+                    } else {
+                        println!("dry-run: {}", argv.join(" "));
+                    }
+                    return Ok(());
+                }
+                fs::create_dir_all(&pdir)
+                    .map_err(|e| format!("cannot create profile {}: {e}", pdir.display()))?;
                 let status = Command::new(&argv[0])
                     .args(&argv[1..])
                     .status()
-                    .map_err(|e| format!("failed to launch {browser}: {e}"))?;
-                exit(status.code().unwrap_or(1));
+                    .map_err(|e| format!("failed to launch {}: {e}", argv[0]))?;
+                if !status.success() {
+                    return Err(format!("{} exited with {status}", argv[0]));
+                }
             }
-            "path" => println!("{}", state_path().display()),
-            other => return Err(format!("unknown command: {other}")),
+            "path" => {
+                println!("{}", state_path().display());
+            }
+            other => {
+                return Err(format!("unknown command '{other}'"));
+            }
         }
         Ok(())
     })();
-    match result {
-        Ok(()) => {}
-        Err(e) => {
-            eprintln!("sigmaos-webapp: {e}");
-            if e.starts_with("unknown command") {
-                usage();
-            }
-            exit(1);
-        }
+
+    if let Err(e) = result {
+        eprintln!("sigmaos-webapp: {e}");
+        exit(1);
     }
 }

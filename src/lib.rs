@@ -74,6 +74,82 @@ impl WebApp {
         v.extend(self.args.iter().cloned());
         v
     }
+
+    /// Browser argv with site-isolation profile directory (`--user-data-dir` for
+    /// Chromium-family or `--profile <dir> --no-remote` for Gecko-family).
+    pub fn isolated_launch_args(
+        &self,
+        browser: &str,
+        profile_dir: &std::path::Path,
+    ) -> Vec<String> {
+        let mut v = vec![browser.to_string()];
+        let base = std::path::Path::new(browser)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(browser)
+            .to_ascii_lowercase();
+        if base.contains("firefox")
+            || base.contains("librewolf")
+            || base.contains("waterfox")
+            || base.contains("zen")
+        {
+            v.push("--no-remote".to_string());
+            v.push("--profile".to_string());
+            v.push(profile_dir.display().to_string());
+            v.push(self.url.clone());
+        } else {
+            v.push(format!("--user-data-dir={}", profile_dir.display()));
+            v.push(format!("--class=SigmaOSWebApp-{}", sanitize_id(&self.name)));
+            if self.app_mode {
+                v.push(format!("--app={}", self.url));
+            } else {
+                v.push(self.url.clone());
+            }
+        }
+        v.extend(self.args.iter().cloned());
+        v
+    }
+
+    /// Render an XDG `.desktop` entry for this isolated web app.
+    pub fn render_desktop_entry(&self, browser: &str, profile_dir: &std::path::Path) -> String {
+        let argv = self.isolated_launch_args(browser, profile_dir);
+        let exec_line = argv
+            .iter()
+            .map(|a| {
+                if a.contains(' ') {
+                    format!("\"{a}\"")
+                } else {
+                    a.clone()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ");
+        let icon = self.icon.as_deref().unwrap_or("applications-internet");
+        format!(
+            "[Desktop Entry]\n\
+             Type=Application\n\
+             Name={}\n\
+             Exec={exec_line}\n\
+             Icon={icon}\n\
+             Terminal=false\n\
+             Categories=Network;WebBrowser;\n\
+             StartupWMClass=SigmaOSWebApp-{}\n",
+            self.name,
+            sanitize_id(&self.name)
+        )
+    }
+}
+
+fn sanitize_id(raw: &str) -> String {
+    raw.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect()
 }
 
 /// Registry of web applications.
