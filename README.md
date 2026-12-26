@@ -2,7 +2,7 @@
 
 - **Description:** Turn websites into desktop webapps
 - **Language:** rust · **Maturity:** Implemented
-- **Implementation:** Rust crate — 2 source file(s), ~357 non-empty LOC
+- **Implementation:** Rust crate — 2 source file(s), ~544 non-empty LOC
 - **Tests:** `tests/` present
 - **Provides:** `webapp-manager`, `pwa-launcher`, `site-isolation-profile`
 - **Depends on:** `SigmaOS-system`
@@ -11,6 +11,15 @@
 
 ```
 usage: sigmaos-webapp <command> [args]
+commands:
+add <name> <https-url> [--icon <path>] [--no-app-mode] [--dry-run]
+remove <name> [--dry-run]
+list [--json]
+get <name> [--json]
+desktop <name> [--browser <binary>]
+launch <name> [--browser <binary>] [--dry-run] [--json]
+path
+--version, -V | --help, -h
 ```
 
 ## Next milestone
@@ -61,7 +70,3 @@ rather than hand-editing._
 - [SigmaOS](https://github.com/AaryanSinghChauhan09/SigmaOS) — fleet connector & registry
 - [SigmaOS-meta](https://github.com/AaryanSinghChauhan09/SigmaOS-meta) — fleet status & agent guide
 - [SigmaOS-ISO](https://github.com/AaryanSinghChauhan09/SigmaOS-ISO) — bootable images + installers
-
-## Depends on
-
-- [SigmaOS-system](https://github.com/AaryanSinghChauhan09/SigmaOS-system) — Base system orchestration, process supervision, and resource management
