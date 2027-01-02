@@ -1,6 +1,7 @@
 ## SigmaOS-webapp-manager
 
 - [Home](Home.md)
+- [Development-Plan](Development-Plan.md) — SigmaOS-webapp-manager — Development Plan
 - [Regression-matrix](Regression-matrix.md) — SigmaOS-SigmaOS-webapp-manager — Regression Matrix
 - [SIGMAOS-WEBAPP-MANAGER_Wiki](SIGMAOS-WEBAPP-MANAGER_Wiki.md) — SigmaOS-SigmaOS-webapp-manager Component Wiki
 - [webapp-manager_Wiki](webapp-manager_Wiki.md) — SigmaOS-webapp-manager Component Wiki
